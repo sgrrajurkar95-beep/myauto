@@ -10,6 +10,11 @@ import os
 import smtplib
 import ssl
 import threading
+
+try:  # Python from python.org on macOS has no trusted CA list unless certifi is used.
+    import certifi
+except ImportError:
+    certifi = None
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
@@ -45,7 +50,7 @@ def connect(cfg, password, timeout=30):
     if not host:
         raise SendError("SMTP server is not configured.")
     security = cfg.get("security", "starttls")
-    context = ssl.create_default_context()
+    context = ssl.create_default_context(cafile=certifi.where() if certifi else None)
     try:
         if security == "ssl":
             server = smtplib.SMTP_SSL(host, port, timeout=timeout, context=context)
