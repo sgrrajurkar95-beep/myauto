@@ -1,0 +1,86 @@
+# Simple Mailer
+
+A small, private email marketing tool that sends through **your own business email account** (SMTP).
+No tracking, no analytics, no third-party services. It runs on your computer.
+
+## What it does
+
+- **Contacts**: import customers from a CSV or Excel (`.xlsx`) file, or type/paste them in.
+  Invalid and duplicate addresses are skipped automatically. Untick anyone you want to skip for a send.
+- **Email editor**: build the email from simple blocks: heading, text (`**bold**`, `*italic*`),
+  uploaded images (optionally clickable), buttons with your own text, link and colour, and dividers.
+  Set the subject line. Type `{{name}}` to insert each customer's name.
+- **Preview**: live preview while you write, a full preview before sending, and a "send me a test" button.
+- **Send**: one click sends to all selected contacts. Every customer receives their **own individual email**,
+  so nobody sees anyone else's address. Images are embedded in the email, so no image hosting is needed.
+- **Sending limits**: set a maximum per hour and per day plus a pause between emails. When a limit is
+  reached, sending pauses and the remaining emails wait until you press **Resume**. Failed addresses are
+  listed with the reason and can be retried.
+- **Secure credentials**: your SMTP password is encrypted on disk (Fernet: AES + HMAC) and never shown again in the app.
+
+## Quick start
+
+You need [Python 3.10+](https://www.python.org/downloads/).
+
+- **Windows:** double-click `run.bat`
+- **macOS / Linux:** run `./run.sh`
+
+Then open **http://127.0.0.1:5000** in your browser. The first screen asks you to connect your email account.
+
+Manual alternative:
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip ...
+.venv/bin/python app.py
+```
+
+## Connecting your email account
+
+Pick your provider in **Settings**; the server, port and suggested limits are filled in for you.
+
+| Provider | Server | Port / security | Notes |
+|---|---|---|---|
+| Gmail / Google Workspace | smtp.gmail.com | 587 STARTTLS | Needs an [App Password](https://myaccount.google.com/apppasswords) (2-Step Verification on). About 500/day on free Gmail, 2,000/day on Workspace. |
+| Microsoft 365 / Outlook | smtp.office365.com | 587 STARTTLS | "Authenticated SMTP" must be enabled for the mailbox. |
+| Zoho Mail | smtp.zoho.com (smtppro.zoho.com on paid plans) | 465 SSL | Use an app-specific password if 2FA is on. |
+| cPanel / web hosting | usually mail.yourdomain.com | 465 SSL or 587 | Ask your host for its hourly limit (often 100–500/hour). |
+
+Press **Test connection** before saving, then send yourself a test email from the *Preview & send* page.
+
+**Stay under your provider's limits.** Going over can get your account temporarily blocked. The defaults
+are deliberately conservative.
+
+## Good practice (and the law)
+
+- Only email people who have agreed to hear from you (customers and opt-ins).
+- Keep your business name, address and unsubscribe instructions in the **footer** (Settings). Each email
+  also carries a standard `List-Unsubscribe` header, so mail apps show an "Unsubscribe" link that emails you.
+- When someone asks to unsubscribe, delete them from your contacts (✕ next to their address).
+
+## Where your data lives
+
+Everything is stored in the `data/` folder next to the app (ignored by git):
+
+- `mailer.db`: contacts, settings, send history
+- `secret.key`: the encryption key for your SMTP password (owner-only permissions). Keep it private.
+  If it's lost, just re-enter your SMTP password.
+- `uploads/`: images you uploaded
+
+To back up, copy the `data/` folder.
+
+## Options (environment variables)
+
+| Variable | Purpose |
+|---|---|
+| `MAILER_APP_PASSWORD` | Require a password to open the app. **Set this if anyone else can reach the machine.** |
+| `MAILER_HOST` / `MAILER_PORT` | Listen address (default `127.0.0.1:5000`, i.e. only this computer). |
+| `MAILER_DATA_DIR` | Where to keep data (default `./data`). |
+| `MAILER_SECRET_KEY` | Supply your own Fernet key instead of `data/secret.key`. |
+
+## Development
+
+```bash
+pip install -r requirements.txt pytest
+pytest
+```

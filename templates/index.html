@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf }}">
+<title>Simple Mailer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>✉️ Simple Mailer</h1>
+  <nav>
+    <button class="tab active" data-tab="contacts">1. Contacts</button>
+    <button class="tab" data-tab="compose">2. Write email</button>
+    <button class="tab" data-tab="send">3. Preview &amp; send</button>
+    <button class="tab" data-tab="settings">⚙ Settings</button>
+    {% if show_logout %}<a class="logout" href="/logout">Log out</a>{% endif %}
+  </nav>
+</header>
+
+<div id="toast" hidden></div>
+
+<main>
+  <!-- CONTACTS -->
+  <section id="tab-contacts" class="panel active">
+    <div class="grid2">
+      <div class="card">
+        <h2>Import from a file</h2>
+        <p class="muted">CSV or Excel (.xlsx). Needs a column with email addresses; a "name" column is optional.
+          <a href="/api/contacts/sample.csv">Download a sample file</a>.</p>
+        <form id="import-form">
+          <input type="file" id="import-file" accept=".csv,.xlsx,.xlsm,.txt" required>
+          <button type="submit" class="primary">Import</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Add manually</h2>
+        <p class="muted">One per line, e.g. <code>jane@shop.com, Jane</code> or <code>Jane &lt;jane@shop.com&gt;</code></p>
+        <textarea id="manual-text" rows="4" placeholder="jane@example.com, Jane Doe&#10;john@example.com"></textarea>
+        <button id="manual-add" class="primary">Add contacts</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row between">
+        <h2>Your contacts (<span id="contact-count">0</span>)</h2>
+        <div class="row">
+          <input type="search" id="contact-search" placeholder="Search…">
+          <button id="delete-all" class="danger">Delete all</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th><input type="checkbox" id="select-all" title="Select all"></th><th>Email</th><th>Name</th><th></th></tr></thead>
+          <tbody id="contact-rows"></tbody>
+        </table>
+      </div>
+      <p class="muted small">Ticked contacts are the ones you send to. Untick anyone you want to skip this time. Use ✕ to remove a contact permanently.</p>
+    </div>
+  </section>
+
+  <!-- COMPOSE -->
+  <section id="tab-compose" class="panel">
+    <div class="grid2 compose">
+      <div>
+        <div class="card">
+          <label>Subject line
+            <input type="text" id="subject" maxlength="300" placeholder="e.g. Our autumn sale starts today">
+          </label>
+          <p class="muted small">Tip: type <code>{{ '{{name}}' }}</code> anywhere to insert each customer's name.</p>
+        </div>
+        <div id="blocks"></div>
+        <div class="card add-bar">
+          <span>Add:</span>
+          <button data-add="heading">Heading</button>
+          <button data-add="text">Text</button>
+          <button data-add="image">Image</button>
+          <button data-add="button">Button</button>
+          <button data-add="divider">Divider</button>
+        </div>
+        <p class="muted small" id="save-state">All changes saved automatically.</p>
+      </div>
+      <div class="card sticky">
+        <h2>Live preview</h2>
+        <iframe id="live-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEND -->
+  <section id="tab-send" class="panel">
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <h2>Ready to send</h2>
+          <dl class="summary">
+            <dt>From</dt><dd id="sum-from">–</dd>
+            <dt>Subject</dt><dd id="sum-subject">–</dd>
+            <dt>Recipients</dt><dd id="sum-recipients">–</dd>
+            <dt>Sending limit</dt><dd id="sum-quota">–</dd>
+          </dl>
+          <div id="sum-warning" class="warning" hidden></div>
+          <div class="row">
+            <input type="email" id="test-to" placeholder="your@email.com">
+            <button id="send-test">Send me a test</button>
+          </div>
+          <hr>
+          <button id="send-all" class="primary big">Send to selected contacts</button>
+        </div>
+        <div class="card" id="progress-card" hidden>
+          <h2>Sending progress</h2>
+          <div class="progress"><div id="progress-bar"></div></div>
+          <p id="progress-text"></p>
+          <button id="stop-send" class="danger">Stop sending</button>
+        </div>
+        <div class="card">
+          <h2>Recent sends</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Subject</th><th>Sent</th><th>Failed</th><th>Waiting</th><th></th></tr></thead>
+              <tbody id="campaign-rows"></tbody>
+            </table>
+          </div>
+          <p class="muted small">"Waiting" emails were held back by your sending limit or a stop. Press Resume to continue.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row between">
+          <h2>Preview</h2>
+          <label class="inline">Preview as <input type="text" id="preview-name" value="Jane" size="10"></label>
+        </div>
+        <p class="preview-subject"><b>Subject:</b> <span id="preview-subject"></span></p>
+        <iframe id="send-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="panel">
+    <div class="grid2">
+      <form class="card" id="smtp-form">
+        <h2>Email account (SMTP)</h2>
+        <label>Email provider
+          <select id="smtp-preset"></select>
+        </label>
+        <p class="muted small" id="preset-hint"></p>
+        <div class="grid3">
+          <label class="span2">SMTP server <input id="smtp-host" placeholder="smtp.yourprovider.com"></label>
+          <label>Port <input id="smtp-port" type="number" min="1" max="65535"></label>
+        </div>
+        <label>Security
+          <select id="smtp-security">
+            <option value="starttls">STARTTLS (usually port 587)</option>
+            <option value="ssl">SSL/TLS (usually port 465)</option>
+            <option value="none">None (not recommended)</option>
+          </select>
+        </label>
+        <label>Username (usually your full email address) <input id="smtp-username" autocomplete="off"></label>
+        <label>Password / app password
+          <input id="smtp-password" type="password" autocomplete="new-password" placeholder="">
+        </label>
+        <p class="muted small">🔒 Stored encrypted on this computer only, and never shown again.</p>
+        <hr>
+        <label>From name <input id="smtp-from-name" placeholder="Your Business"></label>
+        <label>From email (leave blank to use username) <input id="smtp-from-email" type="email"></label>
+        <label>Reply-to email (optional) <input id="smtp-reply-to" type="email"></label>
+        <div class="row">
+          <button type="button" id="smtp-test">Test connection</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+      <div>
+        <form class="card" id="limits-form">
+          <h2>Sending limits</h2>
+          <p class="muted small">Stay below your provider's limits to avoid your account being blocked. When a limit is reached,
+            sending pauses and the rest can be resumed later.</p>
+          <div class="grid3">
+            <label>Max per hour <input id="lim-hour" type="number" min="0"></label>
+            <label>Max per day <input id="lim-day" type="number" min="0"></label>
+            <label>Seconds between emails <input id="lim-delay" type="number" min="0" max="60" step="0.5"></label>
+          </div>
+          <p class="muted small" id="usage"></p>
+          <button type="submit" class="primary">Save limits</button>
+        </form>
+        <form class="card" id="footer-form">
+          <h2>Email footer</h2>
+          <p class="muted small">Shown at the bottom of every email. Include your business name, address and how to unsubscribe
+            (required by anti-spam laws in most countries).</p>
+          <textarea id="footer-text" rows="4"></textarea>
+          <button type="submit" class="primary">Save footer</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<template id="tpl-block">
+  <div class="card block">
+    <div class="block-head">
+      <strong class="block-title"></strong>
+      <div class="row">
+        <button class="icon" data-act="up" title="Move up">↑</button>
+        <button class="icon" data-act="down" title="Move down">↓</button>
+        <button class="icon danger" data-act="remove" title="Remove">✕</button>
+      </div>
+    </div>
+    <div class="block-body"></div>
+  </div>
+</template>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

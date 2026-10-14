@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Mailer – Log in</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main class="login">
+  <form class="card" method="post">
+    <h1>✉️ Simple Mailer</h1>
+    {% if error %}<p class="warning">{{ error }}</p>{% endif %}
+    <label>Password <input type="password" name="password" autofocus required></label>
+    <button type="submit" class="primary big">Log in</button>
+  </form>
+</main>
+</body>
+</html>
