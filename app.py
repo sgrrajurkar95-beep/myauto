@@ -1,6 +1,6 @@
 """Simple SMTP email marketing tool.
 
-Run:  python app.py      then open http://127.0.0.1:5000
+Run:  python app.py      then open http://127.0.0.1:5050
 """
 import hmac
 import os
@@ -352,7 +352,7 @@ def create_app(data_dir=None):
 
 if __name__ == "__main__":
     host = os.environ.get("MAILER_HOST", "127.0.0.1")
-    port = int(os.environ.get("MAILER_PORT", "5000"))
+    port = int(os.environ.get("MAILER_PORT", "5050"))
     if host not in ("127.0.0.1", "localhost") and not os.environ.get("MAILER_APP_PASSWORD"):
         print("WARNING: listening on a network address without MAILER_APP_PASSWORD set - "
               "anyone who can reach this machine could send email from your account.")

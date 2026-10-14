@@ -23,9 +23,9 @@ No tracking, no analytics, no third-party services. It runs on your computer.
 You need [Python 3.10+](https://www.python.org/downloads/).
 
 - **Windows:** double-click `run.bat`
-- **macOS / Linux:** run `./run.sh`
+- **macOS / Linux:** open Terminal in the folder and run `sh run.sh`
 
-Then open **http://127.0.0.1:5000** in your browser. The first screen asks you to connect your email account.
+Then open **http://127.0.0.1:5050** in your browser. The first screen asks you to connect your email account.
 
 Manual alternative:
 
@@ -74,7 +74,7 @@ To back up, copy the `data/` folder.
 | Variable | Purpose |
 |---|---|
 | `MAILER_APP_PASSWORD` | Require a password to open the app. **Set this if anyone else can reach the machine.** |
-| `MAILER_HOST` / `MAILER_PORT` | Listen address (default `127.0.0.1:5000`, i.e. only this computer). |
+| `MAILER_HOST` / `MAILER_PORT` | Listen address (default `127.0.0.1:5050`, i.e. only this computer). |
 | `MAILER_DATA_DIR` | Where to keep data (default `./data`). |
 | `MAILER_SECRET_KEY` | Supply your own Fernet key instead of `data/secret.key`. |
 
