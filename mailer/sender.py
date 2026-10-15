@@ -66,7 +66,12 @@ def connect(cfg, password, timeout=30):
     except smtplib.SMTPAuthenticationError as e:
         raise SendError(f"Login failed - check username and (app) password. Server said: {_msg(e)}") from e
     except (OSError, smtplib.SMTPException) as e:
-        raise SendError(f"Could not connect to {host}:{port} - {e}") from e
+        hint = ""
+        if isinstance(e, (ssl.SSLError, ConnectionResetError, smtplib.SMTPServerDisconnected)):
+            other = "SSL/TLS on port 465" if security != "ssl" else "STARTTLS on port 587"
+            hint = (f" The secure connection was cut off. Try {other} instead, and check that no "
+                    "VPN, antivirus 'email shield' or office/public Wi-Fi is blocking email.")
+        raise SendError(f"Could not connect to {host}:{port} - {e}.{hint}") from e
 
 
 def _msg(e):
