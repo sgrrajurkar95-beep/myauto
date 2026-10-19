@@ -4,117 +4,208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf }}">
-<title>Simple Mailer</title>
+<title>MyAuto · Email</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EM%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header>
-  <h1>✉️ Simple Mailer</h1>
-  <nav>
-    <button class="tab active" data-tab="contacts">1. Contacts</button>
-    <button class="tab" data-tab="compose">2. Write email</button>
-    <button class="tab" data-tab="send">3. Preview &amp; send</button>
-    <button class="tab" data-tab="settings">⚙ Settings</button>
-    {% if show_logout %}<a class="logout" href="/logout">Log out</a>{% endif %}
-  </nav>
-</header>
+{% include "_icons.html" %}
 
-<div id="toast" hidden></div>
+<div class="app">
+  <!-- SIDEBAR: the whole suite lives here; Email is the first app -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="logo">M</span><span>MyAuto</span></div>
 
-<main>
-  <!-- CONTACTS -->
-  <section id="tab-contacts" class="panel active">
-    <div class="grid2">
-      <div class="card">
-        <h2>Import from a file</h2>
-        <p class="muted">CSV or Excel (.xlsx). Needs a column with email addresses; a "name" column is optional.
-          <a href="/api/contacts/sample.csv">Download a sample file</a>.</p>
-        <form id="import-form">
-          <input type="file" id="import-file" accept=".csv,.xlsx,.xlsm,.txt" required>
-          <button type="submit" class="primary">Import</button>
-        </form>
-      </div>
-      <div class="card">
-        <h2>Add manually</h2>
-        <p class="muted">One per line, e.g. <code>jane@shop.com, Jane</code> or <code>Jane &lt;jane@shop.com&gt;</code></p>
-        <textarea id="manual-text" rows="4" placeholder="jane@example.com, Jane Doe&#10;john@example.com"></textarea>
-        <button id="manual-add" class="primary">Add contacts</button>
-      </div>
+    <p class="nav-label">Apps</p>
+    <nav class="nav">
+      <button class="nav-link app-link active" data-app="email"><svg class="i"><use href="#i-mail"/></svg>Email</button>
+      <button class="nav-link app-link" data-app="analytics"><svg class="i"><use href="#i-chart"/></svg>Analytics<span class="soon">Soon</span></button>
+      <button class="nav-link app-link" data-app="tasks"><svg class="i"><use href="#i-tasks"/></svg>Task tracker<span class="soon">Soon</span></button>
+      <button class="nav-link app-link" data-app="whatsapp"><svg class="i"><use href="#i-chat"/></svg>WhatsApp<span class="soon">Soon</span></button>
+    </nav>
+
+    <p class="nav-label">Email</p>
+    <nav class="nav" id="email-nav">
+      <button class="nav-link page-link" data-page="home"><svg class="i"><use href="#i-home"/></svg>Overview</button>
+      <button class="nav-link page-link" data-page="contacts"><svg class="i"><use href="#i-users"/></svg>Contacts<span class="count" id="nav-contacts">0</span></button>
+      <button class="nav-link page-link" data-page="compose"><svg class="i"><use href="#i-pen"/></svg>Write email</button>
+      <button class="nav-link page-link" data-page="send"><svg class="i"><use href="#i-send"/></svg>Review &amp; send</button>
+      <button class="nav-link page-link" data-page="settings"><svg class="i"><use href="#i-sliders"/></svg>Settings</button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="conn" id="conn-pill" data-goto="settings">
+        <span class="dot"></span>
+        <span class="conn-text"><b id="conn-title">Not connected</b><small id="conn-sub">Connect your email</small></span>
+      </button>
+      {% if show_logout %}<a class="nav-link" href="/logout"><svg class="i"><use href="#i-logout"/></svg>Log out</a>{% endif %}
     </div>
-    <div class="card">
-      <div class="row between">
-        <h2>Your contacts (<span id="contact-count">0</span>)</h2>
-        <div class="row">
-          <input type="search" id="contact-search" placeholder="Search…">
-          <button id="delete-all" class="danger">Delete all</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th><input type="checkbox" id="select-all" title="Select all"></th><th>Email</th><th>Name</th><th></th></tr></thead>
-          <tbody id="contact-rows"></tbody>
-        </table>
-      </div>
-      <p class="muted small">Ticked contacts are the ones you send to. Untick anyone you want to skip this time. Use ✕ to remove a contact permanently.</p>
-    </div>
-  </section>
+  </aside>
+  <div class="scrim" id="scrim"></div>
 
-  <!-- COMPOSE -->
-  <section id="tab-compose" class="panel">
-    <div class="grid2 compose">
-      <div>
-        <div class="card">
-          <label>Subject line
-            <input type="text" id="subject" maxlength="300" placeholder="e.g. Our autumn sale starts today">
-          </label>
-          <p class="muted small">Tip: type <code>{{ '{{name}}' }}</code> anywhere to insert each customer's name.</p>
-        </div>
-        <div id="blocks"></div>
-        <div class="card add-bar">
-          <span>Add:</span>
-          <button data-add="heading">Heading</button>
-          <button data-add="text">Text</button>
-          <button data-add="image">Image</button>
-          <button data-add="button">Button</button>
-          <button data-add="divider">Divider</button>
-        </div>
-        <p class="muted small" id="save-state">All changes saved automatically.</p>
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg></button>
+      <div class="titles">
+        <h1 id="page-title">Overview</h1>
+        <p id="page-sub"></p>
       </div>
-      <div class="card sticky">
-        <h2>Live preview</h2>
-        <iframe id="live-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe>
-      </div>
-    </div>
-  </section>
+    </header>
 
-  <!-- SEND -->
-  <section id="tab-send" class="panel">
-    <div class="grid2">
-      <div>
-        <div class="card">
-          <h2>Ready to send</h2>
-          <dl class="summary">
-            <dt>From</dt><dd id="sum-from">–</dd>
-            <dt>Subject</dt><dd id="sum-subject">–</dd>
-            <dt>Recipients</dt><dd id="sum-recipients">–</dd>
-            <dt>Sending limit</dt><dd id="sum-quota">–</dd>
-          </dl>
-          <div id="sum-warning" class="warning" hidden></div>
-          <div class="row">
-            <input type="email" id="test-to" placeholder="your@email.com">
-            <button id="send-test">Send me a test</button>
+    <div id="toast" role="status" hidden></div>
+
+    <main class="content">
+      <!-- OVERVIEW -->
+      <section class="page" id="page-home">
+        <div class="card hero">
+          <div>
+            <h2>Send your email in 4 easy steps</h2>
+            <p class="muted">Follow the steps in order. Everything is saved automatically.</p>
           </div>
-          <hr>
-          <button id="send-all" class="primary big">Send to selected contacts</button>
+          <div class="progress-ring"><span id="steps-done">0</span>/4</div>
         </div>
-        <div class="card" id="progress-card" hidden>
-          <h2>Sending progress</h2>
-          <div class="progress"><div id="progress-bar"></div></div>
-          <p id="progress-text"></p>
-          <button id="stop-send" class="danger">Stop sending</button>
+        <ol class="steps" id="steps"></ol>
+
+        <div class="stats">
+          <div class="stat"><span class="stat-label">Contacts</span><b id="st-contacts">0</b></div>
+          <div class="stat"><span class="stat-label">Selected for next send</span><b id="st-selected">0</b></div>
+          <div class="stat"><span class="stat-label">Sent in last 24 h</span><b id="st-sent">0</b></div>
+          <div class="stat"><span class="stat-label">Can send right now</span><b id="st-left">0</b></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Recent sends</h2><button class="btn ghost" data-goto="send">See all</button></div>
+          <div id="home-campaigns" class="list"></div>
+        </div>
+      </section>
+
+      <!-- CONTACTS -->
+      <section class="page" id="page-contacts">
+        <div class="grid2">
+          <label class="card dropzone" id="dropzone">
+            <input type="file" id="import-file" accept=".csv,.xlsx,.xlsm,.txt" hidden>
+            <span class="drop-icon"><svg class="i"><use href="#i-upload"/></svg></span>
+            <b>Drop a CSV or Excel file here</b>
+            <span class="muted">or <u>click to choose a file</u></span>
+            <span class="muted small">Needs a column with email addresses. A "name" column is optional.
+              <a href="/api/contacts/sample.csv" onclick="event.stopPropagation()">Download a sample</a></span>
+          </label>
+          <div class="card">
+            <h2>Type or paste contacts</h2>
+            <p class="muted small">One per line: <code>jane@shop.com, Jane</code> or <code>Jane &lt;jane@shop.com&gt;</code></p>
+            <textarea id="manual-text" rows="4" placeholder="jane@example.com, Jane Doe&#10;john@example.com"></textarea>
+            <button id="manual-add" class="btn primary">Add contacts</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Your contacts</h2>
+              <p class="muted small" id="contact-count">0 contacts</p>
+            </div>
+            <div class="toolbar">
+              <input type="search" id="contact-search" placeholder="Search name or email">
+              <button id="delete-all" class="btn danger-ghost"><svg class="i"><use href="#i-trash"/></svg>Delete all</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="w-check"><input type="checkbox" id="select-all" aria-label="Select all"></th><th>Contact</th><th class="w-act"></th></tr></thead>
+              <tbody id="contact-rows"></tbody>
+            </table>
+          </div>
+          <p class="muted small">Ticked contacts get your next email. Untick anyone you want to skip this time.</p>
+        </div>
+      </section>
+
+      <!-- COMPOSE -->
+      <section class="page" id="page-compose">
+        <div class="split">
+          <div>
+            <div class="card">
+              <label class="field">Subject line
+                <input type="text" id="subject" maxlength="300" placeholder="e.g. Our autumn sale starts today">
+              </label>
+              <div class="row">
+                <button class="chip" id="insert-name">+ Insert customer name</button>
+                <span class="muted small" id="save-state">Saved</span>
+              </div>
+            </div>
+            <div id="blocks"></div>
+            <div class="add-bar">
+              <span class="muted small">Add a block</span>
+              <div class="add-grid">
+                <button data-add="heading"><svg class="i"><use href="#i-heading"/></svg>Heading</button>
+                <button data-add="text"><svg class="i"><use href="#i-text"/></svg>Text</button>
+                <button data-add="image"><svg class="i"><use href="#i-image"/></svg>Image</button>
+                <button data-add="button"><svg class="i"><use href="#i-button"/></svg>Button</button>
+                <button data-add="divider"><svg class="i"><use href="#i-minus"/></svg>Divider</button>
+              </div>
+            </div>
+          </div>
+          <div class="card sticky preview-card">
+            <div class="card-head">
+              <h2>Live preview</h2>
+              <div class="seg" id="device-toggle">
+                <button class="active" data-device="desktop" title="Desktop"><svg class="i"><use href="#i-monitor"/></svg></button>
+                <button data-device="mobile" title="Mobile"><svg class="i"><use href="#i-phone"/></svg></button>
+              </div>
+            </div>
+            <div class="frame-wrap"><iframe id="live-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEND -->
+      <section class="page" id="page-send">
+        <div class="split">
+          <div>
+            <div class="card">
+              <h2>Before you send</h2>
+              <ul class="checks" id="send-checks"></ul>
+              <dl class="summary">
+                <dt>From</dt><dd id="sum-from">–</dd>
+                <dt>Subject</dt><dd id="sum-subject">–</dd>
+                <dt>Recipients</dt><dd id="sum-recipients">–</dd>
+                <dt>Limit</dt><dd id="sum-quota">–</dd>
+              </dl>
+            </div>
+            <div class="card">
+              <h2>1. Send yourself a test</h2>
+              <p class="muted small">Check how it looks in your own inbox first.</p>
+              <div class="row">
+                <input type="email" id="test-to" placeholder="your@email.com">
+                <button id="send-test" class="btn">Send test</button>
+              </div>
+            </div>
+            <div class="card">
+              <h2>2. Send to everyone</h2>
+              <p class="muted small">Each contact gets their own email. Nobody sees anyone else's address.</p>
+              <button id="send-all" class="btn primary big"><svg class="i"><use href="#i-send"/></svg><span id="send-all-label">Send</span></button>
+              <div id="progress-card" hidden>
+                <div class="progress"><div id="progress-bar"></div></div>
+                <div class="row between">
+                  <p id="progress-text" class="small"></p>
+                  <button id="stop-send" class="btn danger-ghost">Stop</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card sticky preview-card">
+            <div class="card-head">
+              <h2>Preview</h2>
+              <label class="inline small">Preview as <input type="text" id="preview-name" value="Jane" size="8"></label>
+            </div>
+            <div class="inbox-head">
+              <span class="avatar" id="preview-avatar">?</span>
+              <div><b id="preview-from">Your business</b><span id="preview-subject" class="muted"></span></div>
+            </div>
+            <div class="frame-wrap"><iframe id="send-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe></div>
+          </div>
         </div>
         <div class="card">
-          <h2>Recent sends</h2>
+          <h2>Send history</h2>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Date</th><th>Subject</th><th>Sent</th><th>Failed</th><th>Waiting</th><th></th></tr></thead>
@@ -123,85 +214,154 @@
           </div>
           <p class="muted small">"Waiting" emails were held back by your sending limit or a stop. Press Resume to continue.</p>
         </div>
-      </div>
-      <div class="card">
-        <div class="row between">
-          <h2>Preview</h2>
-          <label class="inline">Preview as <input type="text" id="preview-name" value="Jane" size="10"></label>
-        </div>
-        <p class="preview-subject"><b>Subject:</b> <span id="preview-subject"></span></p>
-        <iframe id="send-preview" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Email preview"></iframe>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- SETTINGS -->
-  <section id="tab-settings" class="panel">
-    <div class="grid2">
-      <form class="card" id="smtp-form">
-        <h2>Email account (SMTP)</h2>
-        <label>Email provider
-          <select id="smtp-preset"></select>
-        </label>
-        <p class="muted small" id="preset-hint"></p>
-        <div class="grid3">
-          <label class="span2">SMTP server <input id="smtp-host" placeholder="smtp.yourprovider.com"></label>
-          <label>Port <input id="smtp-port" type="number" min="1" max="65535"></label>
+      <!-- SETTINGS -->
+      <section class="page" id="page-settings">
+        <div class="seg tabs" id="settings-tabs">
+          <button class="active" data-stab="account">Email account</button>
+          <button data-stab="limits">Sending limits</button>
+          <button data-stab="footer">Footer</button>
         </div>
-        <label>Security
-          <select id="smtp-security">
-            <option value="starttls">STARTTLS (usually port 587)</option>
-            <option value="ssl">SSL/TLS (usually port 465)</option>
-            <option value="none">None (not recommended)</option>
-          </select>
-        </label>
-        <label>Username (usually your full email address) <input id="smtp-username" autocomplete="off"></label>
-        <label>Password / app password
-          <input id="smtp-password" type="password" autocomplete="new-password" placeholder="">
-        </label>
-        <p class="muted small">🔒 Stored encrypted on this computer only, and never shown again.</p>
-        <hr>
-        <label>From name <input id="smtp-from-name" placeholder="Your Business"></label>
-        <label>From email (leave blank to use username) <input id="smtp-from-email" type="email"></label>
-        <label>Reply-to email (optional) <input id="smtp-reply-to" type="email"></label>
-        <div class="row">
-          <button type="button" id="smtp-test">Test connection</button>
-          <button type="submit" class="primary">Save</button>
+
+        <div class="stab" id="stab-account">
+          <!-- Connected state -->
+          <div class="card connected" id="conn-card" hidden>
+            <div class="conn-main">
+              <span class="provider-logo" id="cc-logo">G</span>
+              <div>
+                <span class="badge ok"><span class="dot"></span>Connected</span>
+                <h2 id="cc-email"></h2>
+                <p class="muted small" id="cc-server"></p>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn" id="cc-test">Test connection</button>
+              <button class="btn" id="cc-change">Change account</button>
+              <button class="btn danger-ghost" id="cc-disconnect">Disconnect</button>
+            </div>
+          </div>
+
+          <!-- Connect wizard -->
+          <div class="card wizard" id="wizard">
+            <ol class="wsteps">
+              <li data-w="1"><span>1</span>Choose provider</li>
+              <li data-w="2"><span>2</span>Sign in</li>
+              <li data-w="3"><span>3</span>Done</li>
+            </ol>
+
+            <div class="wpane" id="w1">
+              <h2>Which email do you use for your business?</h2>
+              <p class="muted">We fill in all the technical settings for you.</p>
+              <div class="providers" id="providers"></div>
+            </div>
+
+            <form class="wpane" id="w2" hidden autocomplete="off">
+              <button type="button" class="btn ghost back" id="w-back"><svg class="i"><use href="#i-left"/></svg>Change provider</button>
+              <div class="w2-grid">
+                <div>
+                  <h2 id="w-title">Sign in</h2>
+                  <label class="field">Your name or business name
+                    <input id="smtp-from-name" placeholder="e.g. Sunrise Bakery">
+                    <span class="help">Customers see this as the sender.</span>
+                  </label>
+                  <label class="field">Email address
+                    <input id="smtp-email" type="email" placeholder="you@yourbusiness.com" required>
+                  </label>
+                  <label class="field"><span id="w-pass-label">Password</span>
+                    <span class="pw">
+                      <input id="smtp-password" type="password" autocomplete="new-password">
+                      <button type="button" class="icon-btn" id="pw-toggle" aria-label="Show password"><svg class="i"><use href="#i-eye"/></svg></button>
+                    </span>
+                    <span class="help"><svg class="i sm"><use href="#i-lock"/></svg>Encrypted on this computer. Never shown again.</span>
+                  </label>
+
+                  <details class="advanced" id="advanced">
+                    <summary>Advanced settings</summary>
+                    <div class="grid3">
+                      <label class="field span2">SMTP server <input id="smtp-host" placeholder="smtp.yourprovider.com"></label>
+                      <label class="field">Port <input id="smtp-port" type="number" min="1" max="65535"></label>
+                    </div>
+                    <label class="field">Security
+                      <select id="smtp-security">
+                        <option value="starttls">STARTTLS (usually port 587)</option>
+                        <option value="ssl">SSL/TLS (usually port 465)</option>
+                        <option value="none">None (not recommended)</option>
+                      </select>
+                    </label>
+                    <label class="field">Login username <input id="smtp-username" placeholder="Same as email address"></label>
+                    <label class="field">Send from a different address <input id="smtp-from-email" type="email" placeholder="Same as email address"></label>
+                    <label class="field">Replies go to (optional) <input id="smtp-reply-to" type="email"></label>
+                  </details>
+
+                  <div class="alert error" id="w-error" hidden></div>
+                  <button type="submit" class="btn primary big" id="w-connect">Connect &amp; test</button>
+                </div>
+                <aside class="howto">
+                  <h3>How to get your password</h3>
+                  <ol id="w-steps"></ol>
+                  <a class="btn" id="w-help" target="_blank" rel="noopener noreferrer"><svg class="i"><use href="#i-external"/></svg><span>Open help page</span></a>
+                  <p class="muted small" id="preset-hint"></p>
+                </aside>
+              </div>
+            </form>
+
+            <div class="wpane done-pane" id="w3" hidden>
+              <span class="big-check"><svg class="i"><use href="#i-check"/></svg></span>
+              <h2>You're connected!</h2>
+              <p class="muted" id="w3-text">Your email account is ready to send.</p>
+              <div class="row center">
+                <button class="btn" data-goto="send">Send me a test</button>
+                <button class="btn primary" data-goto="contacts">Next: add contacts<svg class="i"><use href="#i-right"/></svg></button>
+              </div>
+            </div>
+          </div>
         </div>
-      </form>
-      <div>
-        <form class="card" id="limits-form">
+
+        <form class="card stab" id="stab-limits" hidden>
           <h2>Sending limits</h2>
-          <p class="muted small">Stay below your provider's limits to avoid your account being blocked. When a limit is reached,
-            sending pauses and the rest can be resumed later.</p>
+          <p class="muted small">Stay below your provider's limits so your account doesn't get blocked. When a limit is reached,
+            sending pauses and you can resume the rest later. We filled in safe numbers for your provider.</p>
           <div class="grid3">
-            <label>Max per hour <input id="lim-hour" type="number" min="0"></label>
-            <label>Max per day <input id="lim-day" type="number" min="0"></label>
-            <label>Seconds between emails <input id="lim-delay" type="number" min="0" max="60" step="0.5"></label>
+            <label class="field">Max per hour <input id="lim-hour" type="number" min="0"></label>
+            <label class="field">Max per day <input id="lim-day" type="number" min="0"></label>
+            <label class="field">Seconds between emails <input id="lim-delay" type="number" min="0" max="60" step="0.5"></label>
           </div>
           <p class="muted small" id="usage"></p>
-          <button type="submit" class="primary">Save limits</button>
+          <button type="submit" class="btn primary">Save limits</button>
         </form>
-        <form class="card" id="footer-form">
+
+        <form class="card stab" id="stab-footer" hidden>
           <h2>Email footer</h2>
           <p class="muted small">Shown at the bottom of every email. Include your business name, address and how to unsubscribe
             (required by anti-spam laws in most countries).</p>
-          <textarea id="footer-text" rows="4"></textarea>
-          <button type="submit" class="primary">Save footer</button>
+          <textarea id="footer-text" rows="5"></textarea>
+          <button type="submit" class="btn primary">Save footer</button>
         </form>
-      </div>
-    </div>
-  </section>
-</main>
+      </section>
+
+      <!-- COMING SOON (Analytics, Tasks, WhatsApp) -->
+      <section class="page" id="page-soon">
+        <div class="card soon-card">
+          <span class="soon-icon"><svg class="i"><use id="soon-icon" href="#i-chart"/></svg></span>
+          <h2 id="soon-title"></h2>
+          <p class="muted" id="soon-text"></p>
+          <ul class="soon-list" id="soon-list"></ul>
+          <button class="btn primary" data-goto="home">Back to Email</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
 
 <template id="tpl-block">
   <div class="card block">
     <div class="block-head">
-      <strong class="block-title"></strong>
-      <div class="row">
-        <button class="icon" data-act="up" title="Move up">↑</button>
-        <button class="icon" data-act="down" title="Move down">↓</button>
-        <button class="icon danger" data-act="remove" title="Remove">✕</button>
+      <span class="block-title"><svg class="i"><use href="#i-text"/></svg><b></b></span>
+      <div class="row nowrap">
+        <button class="icon-btn" data-act="up" title="Move up"><svg class="i"><use href="#i-up"/></svg></button>
+        <button class="icon-btn" data-act="down" title="Move down"><svg class="i"><use href="#i-down"/></svg></button>
+        <button class="icon-btn danger" data-act="remove" title="Remove"><svg class="i"><use href="#i-trash"/></svg></button>
       </div>
     </div>
     <div class="block-body"></div>

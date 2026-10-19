@@ -51,6 +51,10 @@ def create_app(data_dir=None):
     box = SecretBox(key)
     db = Database(os.path.join(data_dir, "mailer.db"))
     app_password = os.environ.get("MAILER_APP_PASSWORD", "")
+    if os.environ.get("RENDER"):  # hosted on the internet: never run without a login, cookies over HTTPS only
+        if not app_password:
+            raise RuntimeError("Set MAILER_APP_PASSWORD in the Render dashboard before starting the app.")
+        app.config["SESSION_COOKIE_SECURE"] = True
     state = {"job": None}
 
     # --- security: optional login + CSRF protection ----------------------
@@ -137,7 +141,10 @@ def create_app(data_dir=None):
         if cfg.get("security") not in ("ssl", "starttls", "none"):
             cfg["security"] = "starttls"
         if data.get("password"):
-            cfg["password"] = box.encrypt(data["password"])
+            password = str(data["password"])
+            if cfg.get("preset") in ("gmail", "yahoo"):  # app passwords are shown with spaces but contain none
+                password = "".join(password.split())
+            cfg["password"] = box.encrypt(password)
         from_email = cfg.get("from_email") or cfg.get("username", "")
         if from_email and not contact_parser.is_valid_email(from_email):
             raise ValueError("'From' email address is not valid.")
@@ -170,6 +177,25 @@ def create_app(data_dir=None):
         except (ValueError, sender.SendError) as e:
             return jsonify(error=str(e)), 400
         return jsonify(ok=True, message="Connection and login successful.")
+
+    @app.post("/api/smtp/connect")
+    def connect_smtp():
+        """Test the submitted account and save it only if the login works."""
+        try:
+            cfg = merged_smtp(body())
+            if not cfg.get("host"):
+                raise ValueError("Enter your SMTP server (open Advanced settings).")
+            server = sender.connect(cfg, smtp_password(cfg), timeout=15)
+            server.quit()
+        except (ValueError, sender.SendError) as e:
+            return jsonify(error=str(e)), 400
+        db.set_setting("smtp", cfg)
+        return jsonify(ok=True, message="Connected! Your email account is ready to send.")
+
+    @app.post("/api/smtp/disconnect")
+    def disconnect_smtp():
+        db.set_setting("smtp", {})
+        return jsonify(ok=True)
 
     # --- contacts ------------------------------------------------------------
     @app.get("/api/contacts")
