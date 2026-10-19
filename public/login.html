@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · MyAuto</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="login-page">
+  <form class="card login-card" method="post" action="/api/login">
+    <div class="brand"><span class="logo">M</span><span>MyAuto</span></div>
+    <p class="muted">Enter the app password to continue.</p>
+    <div class="alert error" id="error" hidden>Wrong password.</div>
+    <div class="alert warn" id="setup" hidden></div>
+    <label class="field">Password <input type="password" name="password" autofocus required></label>
+    <button type="submit" class="btn primary big">Log in</button>
+  </form>
+</main>
+<script>
+  if (new URLSearchParams(location.search).has("error")) document.getElementById("error").hidden = false;
+  // Tell the owner what to do when the app password hasn't been set on the server yet.
+  fetch("/api/session").then(async (r) => {
+    if (r.ok) return location.replace("/");
+    const data = await r.json().catch(() => ({}));
+    if (data.setup) {
+      const box = document.getElementById("setup");
+      box.textContent = data.error;
+      box.hidden = false;
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 WhatsApp automation are planned and already have a place in the sidebar (marked *Soon*).
 
 Email is a small, private email marketing tool that sends through **your own business email account** (SMTP).
-No tracking, no third-party services. It runs on your computer.
+No tracking, no third-party services. It runs on **Netlify** (or on your own computer).
 
 | Overview | Connect your email |
 |---|---|
@@ -30,7 +30,7 @@ The **Overview** page shows your progress and the next step to take:
 - **Contacts**: import customers from a CSV or Excel (`.xlsx`) file, or type/paste them in.
   Invalid and duplicate addresses are skipped automatically. Untick anyone you want to skip for a send.
 - **Email editor**: build the email from simple blocks: heading, text (`**bold**`, `*italic*`),
-  uploaded images (optionally clickable), buttons with your own text, link and colour, and dividers.
+  uploaded images (max 4 MB, optionally clickable), buttons with your own text, link and colour, and dividers.
   Set the subject line. Type `{{name}}` to insert each customer's name.
 - **Preview**: live preview while you write, a full preview before sending, and a "send me a test" button.
 - **Send**: one click sends to all selected contacts. Every customer receives their **own individual email**,
@@ -38,40 +38,29 @@ The **Overview** page shows your progress and the next step to take:
 - **Sending limits**: set a maximum per hour and per day plus a pause between emails. When a limit is
   reached, sending pauses and the remaining emails wait until you press **Resume**. Failed addresses are
   listed with the reason and can be retried.
-- **Secure credentials**: your SMTP password is encrypted on disk (Fernet: AES + HMAC) and never shown again in the app.
+- **Secure credentials**: the app is behind a password, and your SMTP password is stored encrypted (AES-256-GCM)
+  and never shown again in the app.
 
-## Quick start
+## Put it online (Netlify)
 
-You need [Python 3.10+](https://www.python.org/downloads/).
+Netlify deploys automatically on every push to GitHub. One setting is required:
 
-- **Windows:** double-click `run.bat`
-- **macOS / Linux:** open Terminal in the folder and run `sh run.sh`
+1. In Netlify open **Site configuration → Environment variables** and add
+   **`MAILER_APP_PASSWORD`** with a strong password. This password protects your app; without it the app
+   refuses to work, so nobody else can send email from your account.
+2. Open **Deploys → Trigger deploy → Deploy site** (only needed the first time, after adding the variable).
+3. Open your Netlify link, log in with that password and connect your email account.
 
-Then open **http://127.0.0.1:5050** in your browser. The first screen asks you to connect your email account.
+How it runs on Netlify:
 
-Manual alternative:
-
-```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip ...
-.venv/bin/python app.py
-```
-
-## Put it online (Render)
-
-The app is a Python server, so it needs a host that runs Python. Static hosts like Netlify can't run it.
-The repo includes a `render.yaml`, so setting up [Render](https://render.com) is a one-time job:
-
-1. Sign in at [render.com](https://render.com) with your GitHub account.
-2. Open **Blueprints → New Blueprint Instance** and pick this repository.
-3. When asked, type a **MAILER_APP_PASSWORD**. This is the password that protects your app. Pick a strong one.
-4. Press **Apply**. After a few minutes you get a link like `https://myauto-email.onrender.com`.
-
-After that, every push to the branch redeploys automatically. Notes:
-
-- The blueprint uses the **Starter** plan (about $7/month) with a 1 GB disk at `/var/data`, so contacts,
-  settings and your encrypted SMTP password survive restarts. On the free plan that data would be wiped.
-- The app refuses to start on Render without `MAILER_APP_PASSWORD`, so nobody else can send email from your account.
+- The pages are in `public/`. The server is one Netlify Function (`netlify/functions/api.mjs`) and all data
+  (contacts, settings, history, images) is saved in **Netlify Blobs**. Nothing else to set up.
+- Netlify Functions only run for a few seconds at a time, so **the Review & send page sends a few emails at
+  a time while it is open**. If you close it, sending pauses; it continues by itself the next time you open
+  Review & send. Keep the page open for big sends.
+- Every deploy first runs the tests (`npm test`); a failing test stops a broken version from going live.
+- Changing `MAILER_APP_PASSWORD` logs everyone out, and you need to enter your SMTP password again
+  (it is encrypted with a key made from the app password).
 
 ## Connecting your email account
 
@@ -102,27 +91,32 @@ are deliberately conservative.
 
 ## Where your data lives
 
-Everything is stored in the `data/` folder next to the app (ignored by git):
+- **On Netlify:** in Netlify Blobs (store `myauto`), visible under your site's **Blobs** tab.
+  The SMTP password is encrypted (AES-256-GCM) and never sent back to the browser.
+- **On your computer:** in the `data/` folder next to the app (ignored by git). To back up, copy it.
 
-- `mailer.db`: contacts, settings, send history
-- `secret.key`: the encryption key for your SMTP password (owner-only permissions). Keep it private.
-  If it's lost, just re-enter your SMTP password.
-- `uploads/`: images you uploaded
+## Run it on your own computer
 
-To back up, copy the `data/` folder.
+You need [Node.js 20+](https://nodejs.org/).
 
-## Options (environment variables)
+- **Windows:** double-click `run.bat`
+- **macOS / Linux:** run `sh run.sh`
+
+Then open **http://127.0.0.1:5050**. Locally no login is needed unless you set `MAILER_APP_PASSWORD`.
 
 | Variable | Purpose |
 |---|---|
-| `MAILER_APP_PASSWORD` | Require a password to open the app. **Set this if anyone else can reach the machine.** |
-| `MAILER_HOST` / `MAILER_PORT` | Listen address (default `127.0.0.1:5050`, i.e. only this computer). |
-| `MAILER_DATA_DIR` | Where to keep data (default `./data`). |
-| `MAILER_SECRET_KEY` | Supply your own Fernet key instead of `data/secret.key`. |
+| `MAILER_APP_PASSWORD` | Password to open the app. **Required on Netlify.** |
+| `MAILER_HOST` / `MAILER_PORT` | Local listen address (default `127.0.0.1:5050`). |
+| `MAILER_DATA_DIR` | Local data folder (default `./data`). |
 
 ## Development
 
 ```bash
-pip install -r requirements.txt pytest
-pytest
+npm install
+npm test        # unit + API tests
+npm start       # local server
 ```
+
+Code layout: `lib/app.mjs` (API routes), `lib/sender.mjs` (SMTP), `lib/email-builder.mjs` (email HTML),
+`lib/contacts.mjs` (CSV/Excel/paste parsing), `lib/storage.mjs` (Netlify Blobs / files / memory).
