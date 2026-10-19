@@ -1,7 +1,29 @@
-# Simple Mailer
+# MyAuto · Email
 
-A small, private email marketing tool that sends through **your own business email account** (SMTP).
-No tracking, no analytics, no third-party services. It runs on your computer.
+**MyAuto** is a suite of simple business tools. **Email** is the first app; Analytics, a Task tracker and
+WhatsApp automation are planned and already have a place in the sidebar (marked *Soon*).
+
+Email is a small, private email marketing tool that sends through **your own business email account** (SMTP).
+No tracking, no third-party services. It runs on your computer.
+
+| Overview | Connect your email |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Connect](docs/screenshots/connect-email.png) |
+| **Write email** | **Review & send** |
+| ![Write](docs/screenshots/write-email.png) | ![Send](docs/screenshots/review-send.png) |
+
+## How it works (4 steps)
+
+The **Overview** page shows your progress and the next step to take:
+
+1. **Connect your email**: pick your provider (Gmail, Outlook, Zoho, Yahoo or Other), type your email and
+   password, press **Connect & test**. The server settings are filled in for you, the login is tested before
+   anything is saved, and safe sending limits are set for your provider. Step-by-step help for getting an
+   app password is shown next to the form.
+2. **Add contacts**: drag a CSV / Excel file onto the page, or paste addresses.
+3. **Write email**: add blocks (heading, text, image, button, divider) and watch the live preview
+   (desktop or mobile view).
+4. **Review & send**: a checklist tells you if anything is missing. Send yourself a test, then send to everyone.
 
 ## What it does
 
@@ -37,7 +59,10 @@ python -m venv .venv
 
 ## Connecting your email account
 
-Pick your provider in **Settings**; the server, port and suggested limits are filled in for you.
+Open **Settings → Email account** and pick your provider; the server, port and suggested limits are filled in
+for you. If you type a Gmail/Outlook/Yahoo/Zoho address under another provider, the app switches to the right
+settings automatically. For "Other", the server is guessed as `mail.yourdomain.com`; you can change it under
+**Advanced settings**.
 
 | Provider | Server | Port / security | Notes |
 |---|---|---|---|
@@ -46,7 +71,8 @@ Pick your provider in **Settings**; the server, port and suggested limits are fi
 | Zoho Mail | smtp.zoho.com (smtppro.zoho.com on paid plans) | 465 SSL | Use an app-specific password if 2FA is on. |
 | cPanel / web hosting | usually mail.yourdomain.com | 465 SSL or 587 | Ask your host for its hourly limit (often 100–500/hour). |
 
-Press **Test connection** before saving, then send yourself a test email from the *Preview & send* page.
+**Connect & test** only saves the account if the login works. Then send yourself a test email from the
+*Review & send* page.
 
 **Stay under your provider's limits.** Going over can get your account temporarily blocked. The defaults
 are deliberately conservative.

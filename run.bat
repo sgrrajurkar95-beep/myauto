@@ -1,5 +1,5 @@
 @echo off
-REM Start Simple Mailer on Windows. First run creates a virtual environment.
+REM Start MyAuto Email on Windows. First run creates a virtual environment.
 cd /d "%~dp0"
 if not exist .venv python -m venv .venv
 .venv\Scripts\pip install -q -r requirements.txt

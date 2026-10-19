@@ -195,6 +195,37 @@ def test_send_requires_setup(ctx):
     assert r.status_code == 400 and "Settings" in r.json["error"]
 
 
+def test_connect_saves_only_after_successful_login(ctx, monkeypatch):
+    account = {"preset": "gmail", "host": "smtp.gmail.com", "port": "587", "security": "starttls",
+               "username": "shop@gmail.com", "password": "abcd efgh ijkl mnop", "from_name": "My Shop"}
+    logins = []
+
+    def fail(cfg, pw, timeout=30):
+        raise sender.SendError("Login failed")
+    monkeypatch.setattr(sender, "connect", fail)
+    r = ctx.post("/api/smtp/connect", json=account)
+    assert r.status_code == 400 and "Login failed" in r.json["error"]
+    assert not ctx.client.get("/api/settings").json["smtp"].get("host")
+
+    def ok(cfg, pw, timeout=30):
+        logins.append(pw)
+        return FakeSMTP([])
+    monkeypatch.setattr(sender, "connect", ok)
+    assert ctx.post("/api/smtp/connect", json=account).status_code == 200
+    assert logins == ["abcdefghijklmnop"]  # spaces removed from Gmail app passwords
+    smtp = ctx.client.get("/api/settings").json["smtp"]
+    assert smtp["host"] == "smtp.gmail.com" and smtp["has_password"] and smtp["from_name"] == "My Shop"
+
+    assert ctx.post("/api/smtp/disconnect").status_code == 200
+    assert ctx.client.get("/api/settings").json["smtp"] == {"has_password": False}
+
+
+def test_presets_include_setup_help(ctx):
+    presets = ctx.client.get("/api/settings").json["presets"]
+    assert "gmail.com" in presets["gmail"]["domains"]
+    assert all(p["steps"] for p in presets.values())
+
+
 def test_login_when_app_password_set(tmp_path, monkeypatch):
     monkeypatch.setenv("MAILER_APP_PASSWORD", "letmein")
     client = app_module.create_app(str(tmp_path / "d")).test_client()
