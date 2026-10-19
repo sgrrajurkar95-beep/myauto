@@ -57,6 +57,22 @@ python -m venv .venv
 .venv/bin/python app.py
 ```
 
+## Put it online (Render)
+
+The app is a Python server, so it needs a host that runs Python. Static hosts like Netlify can't run it.
+The repo includes a `render.yaml`, so setting up [Render](https://render.com) is a one-time job:
+
+1. Sign in at [render.com](https://render.com) with your GitHub account.
+2. Open **Blueprints → New Blueprint Instance** and pick this repository.
+3. When asked, type a **MAILER_APP_PASSWORD**. This is the password that protects your app. Pick a strong one.
+4. Press **Apply**. After a few minutes you get a link like `https://myauto-email.onrender.com`.
+
+After that, every push to the branch redeploys automatically. Notes:
+
+- The blueprint uses the **Starter** plan (about $7/month) with a 1 GB disk at `/var/data`, so contacts,
+  settings and your encrypted SMTP password survive restarts. On the free plan that data would be wiped.
+- The app refuses to start on Render without `MAILER_APP_PASSWORD`, so nobody else can send email from your account.
+
 ## Connecting your email account
 
 Open **Settings → Email account** and pick your provider; the server, port and suggested limits are filled in

@@ -51,6 +51,10 @@ def create_app(data_dir=None):
     box = SecretBox(key)
     db = Database(os.path.join(data_dir, "mailer.db"))
     app_password = os.environ.get("MAILER_APP_PASSWORD", "")
+    if os.environ.get("RENDER"):  # hosted on the internet: never run without a login, cookies over HTTPS only
+        if not app_password:
+            raise RuntimeError("Set MAILER_APP_PASSWORD in the Render dashboard before starting the app.")
+        app.config["SESSION_COOKIE_SECURE"] = True
     state = {"job": None}
 
     # --- security: optional login + CSRF protection ----------------------

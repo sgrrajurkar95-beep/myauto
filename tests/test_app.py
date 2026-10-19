@@ -233,3 +233,12 @@ def test_login_when_app_password_set(tmp_path, monkeypatch):
     assert client.get("/api/contacts").status_code == 401
     client.post("/login", data={"password": "letmein"})
     assert client.get("/").status_code == 200
+
+
+def test_hosted_requires_app_password(tmp_path, monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("MAILER_APP_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError):
+        app_module.create_app(str(tmp_path / "d"))
+    monkeypatch.setenv("MAILER_APP_PASSWORD", "letmein")
+    assert app_module.create_app(str(tmp_path / "d")).config["SESSION_COOKIE_SECURE"]
