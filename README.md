@@ -4,7 +4,7 @@
 WhatsApp automation are planned and already have a place in the sidebar (marked *Soon*).
 
 Email is a small, private email marketing tool that sends through **your own business email account** (SMTP).
-No tracking, no third-party services. It runs on **Netlify** (or on your own computer).
+No tracking, no third-party services. It runs on **Vercel** (or on your own computer).
 
 | Overview | Connect your email |
 |---|---|
@@ -41,25 +41,25 @@ The **Overview** page shows your progress and the next step to take:
 - **Secure credentials**: the app is behind a password, and your SMTP password is stored encrypted (AES-256-GCM)
   and never shown again in the app.
 
-## Put it online (Netlify)
+## Put it online (Vercel, free)
 
-Netlify deploys automatically on every push to GitHub. One setting is required:
+1. Sign in at [vercel.com](https://vercel.com) with GitHub, click **Add New → Project** and import the
+   `myauto` repo. Leave the build settings as they are (`vercel.json` sets them) and click **Deploy**.
+2. Add free storage: in the project open **Storage → Create Database → Upstash for Redis**, pick the
+   **Free** plan and connect it to this project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
+3. Open **Settings → Environment Variables** and add **`MAILER_APP_PASSWORD`** with a strong password
+   (tick *Sensitive*). This password protects your app; without it the app refuses to work.
+4. Open **Deployments**, click **⋯ → Redeploy** on the latest one, then open your link and log in.
 
-1. In Netlify open **Site configuration → Environment variables** and add
-   **`MAILER_APP_PASSWORD`** with a strong password. This password protects your app; without it the app
-   refuses to work, so nobody else can send email from your account.
-2. Open **Deploys → Trigger deploy → Deploy site** (only needed the first time, after adding the variable).
-3. Open your Netlify link, log in with that password and connect your email account.
+How it runs on Vercel:
 
-How it runs on Netlify:
-
-- The pages are in `public/`. The server is one Netlify Function (`netlify/functions/api.mjs`) and all data
-  (contacts, settings, history, images) is saved in **Netlify Blobs**. Nothing else to set up.
-- Netlify Functions only run for a few seconds at a time, so **the Review & send page sends a few emails at
-  a time while it is open**. If you close it, sending pauses; it continues by itself the next time you open
-  Review & send. Keep the page open for big sends.
+- The pages are in `public/`, the server is one function (`api/main.mjs`), and contacts, settings,
+  history and images are saved in Upstash Redis.
+- Functions only run for a few seconds at a time, so **the Review & send page sends a few emails at a time
+  while it is open**. If you close it, sending pauses and continues the next time you open Review & send.
 - Every deploy first runs the tests (`npm test`); a failing test stops a broken version from going live.
-- Changing `MAILER_APP_PASSWORD` logs everyone out, and you need to enter your SMTP password again
+- Vercel's free **Hobby** plan is meant for personal, non-commercial use; business use officially needs Pro.
+- Changing `MAILER_APP_PASSWORD` logs everyone out and you must enter your SMTP password again
   (it is encrypted with a key made from the app password).
 
 ## Connecting your email account
@@ -91,7 +91,7 @@ are deliberately conservative.
 
 ## Where your data lives
 
-- **On Netlify:** in Netlify Blobs (store `myauto`), visible under your site's **Blobs** tab.
+- **On Vercel:** in your Upstash Redis database (keys start with `myauto:`).
   The SMTP password is encrypted (AES-256-GCM) and never sent back to the browser.
 - **On your computer:** in the `data/` folder next to the app (ignored by git). To back up, copy it.
 
@@ -106,7 +106,7 @@ Then open **http://127.0.0.1:5050**. Locally no login is needed unless you set `
 
 | Variable | Purpose |
 |---|---|
-| `MAILER_APP_PASSWORD` | Password to open the app. **Required on Netlify.** |
+| `MAILER_APP_PASSWORD` | Password to open the app. **Required on Vercel.** |
 | `MAILER_HOST` / `MAILER_PORT` | Local listen address (default `127.0.0.1:5050`). |
 | `MAILER_DATA_DIR` | Local data folder (default `./data`). |
 
@@ -119,4 +119,4 @@ npm start       # local server
 ```
 
 Code layout: `lib/app.mjs` (API routes), `lib/sender.mjs` (SMTP), `lib/email-builder.mjs` (email HTML),
-`lib/contacts.mjs` (CSV/Excel/paste parsing), `lib/storage.mjs` (Netlify Blobs / files / memory).
+`lib/contacts.mjs` (CSV/Excel/paste parsing), `lib/storage.mjs` (Upstash Redis / files / memory).

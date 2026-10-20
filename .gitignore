@@ -3,3 +3,4 @@ data/
 .netlify/
 *.tmp
 __pycache__/
+.vercel/
