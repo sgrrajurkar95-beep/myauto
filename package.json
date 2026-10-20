@@ -1,0 +1,20 @@
+{
+  "name": "myauto",
+  "private": true,
+  "type": "module",
+  "description": "MyAuto business suite. Email: send campaigns through your own SMTP account.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node dev-server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "nodemailer": "10.0.14"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  }
+}

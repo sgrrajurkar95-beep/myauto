@@ -1,6 +1,6 @@
 "use strict";
 
-const CSRF = document.querySelector('meta[name="csrf-token"]').content;
+let CSRF = "";
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
@@ -14,6 +14,10 @@ async function api(path, { method = "GET", json, form } = {}) {
     opts.body = form;
   }
   const res = await fetch(path, opts);
+  if (res.status === 401 || res.status === 503) {
+    location.replace("/login.html");
+    throw new Error("Please log in.");
+  }
   let data = {};
   try { data = await res.json(); } catch (_) { /* non-JSON */ }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -546,28 +550,50 @@ $("#send-all").addEventListener("click", guard(async () => {
   if (!confirm(`Send "${$("#subject").value}" to ${plural(list.length, "contact")}?`)) return;
   await api("/api/send", { method: "POST", json: { subject: $("#subject").value, design, contact_ids: list.map((c) => c.id) } });
   toast("Sending started. You can keep working; we'll keep going in the background.");
-  pollJob();
+  guard(pollJob)();
 }));
 
 $("#stop-send").addEventListener("click", guard(async () => {
   await api("/api/job/stop", { method: "POST" });
+  await pollJob();
 }));
 
+// The server sends in short steps (a few emails each), so this page drives the job:
+// while a send is running it keeps asking for the next step. Leaving the page pauses
+// sending; it continues automatically next time Review & send is opened.
 let pollTimer;
+let stepping = false;
 async function pollJob() {
   clearTimeout(pollTimer);
-  const { job } = await api("/api/job");
+  let { job } = await api("/api/job");
+  if (job?.state === "running" && !stepping) {
+    stepping = true;
+    try {
+      showJob(job);
+      const r = await api(`/api/campaigns/${job.campaign_id}/step`, { method: "POST" });
+      job = r.job;
+      if (job.state === "running") pollTimer = setTimeout(guard(pollJob), Math.max(300, r.wait_ms || 0));
+    } catch (e) {
+      pollTimer = setTimeout(guard(pollJob), 5000);  // network hiccup: try again shortly
+      throw e;
+    } finally {
+      stepping = false;
+    }
+  }
+  showJob(job);
+  if (job && job.state !== "running") loadCampaigns();
+}
+
+function showJob(job) {
   const card = $("#progress-card");
   if (!job) { card.hidden = true; return; }
   card.hidden = false;
   const done = job.sent + job.failed;
   $("#progress-bar").style.width = `${job.total ? Math.round((100 * done) / job.total) : 100}%`;
   $("#progress-bar").className = job.state === "error" ? "error" : job.state === "running" ? "" : "done";
-  $("#progress-text").textContent = job.message;
+  $("#progress-text").textContent = job.state === "running" ? `${job.message} · keep this page open while sending` : job.message;
   $("#stop-send").hidden = job.state !== "running";
   $("#send-all").disabled = job.state === "running";
-  if (job.state === "running") pollTimer = setTimeout(guard(pollJob), 1500);
-  else loadCampaigns();
 }
 
 async function loadCampaigns() {
@@ -580,7 +606,7 @@ async function loadCampaigns() {
       actions.append(el("button", { className: "btn sm", onclick: guard(async () => {
         await api(`/api/campaigns/${c.id}/resume`, { method: "POST", json: {} });
         toast("Resumed sending.");
-        pollJob();
+        guard(pollJob)();
       }) }, "Resume"));
     }
     if (c.failed) {
@@ -591,7 +617,7 @@ async function loadCampaigns() {
       actions.append(el("button", { className: "btn sm", onclick: guard(async () => {
         await api(`/api/campaigns/${c.id}/resume`, { method: "POST", json: { retry_failed: true } });
         toast("Retrying failed emails.");
-        pollJob();
+        guard(pollJob)();
       }) }, "Retry"));
     }
     rows.append(el("tr", {},
@@ -834,6 +860,9 @@ $("#stab-footer").addEventListener("submit", guard(async (e) => {
 
 // ---------- start ----------
 guard(async () => {
+  const session = await api("/api/session");
+  CSRF = session.csrf;
+  $("#logout").hidden = !session.login;
   await Promise.all([loadContacts(), loadDraft(), refreshStatus()]);
   const wanted = location.hash.slice(1);
   if (!isConnected() && !wanted) {

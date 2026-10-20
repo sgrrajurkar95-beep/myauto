@@ -1,7 +1,6 @@
-__pycache__/
-*.pyc
-.venv/
-venv/
-.pytest_cache/
-# Local data: database, encryption key and uploaded images. Never commit.
+node_modules/
 data/
+.netlify/
+*.tmp
+__pycache__/
+.vercel/
